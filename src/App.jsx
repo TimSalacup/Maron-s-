@@ -18,7 +18,10 @@ const dishes = [
 ];
 const quotes = [
   ['Their food remains consistently delicious, and it feels like a real chef is behind the dishes.','RP Ambito · Google Maps'],
-  ['bet ko yung fried rice saka yung pakbet♥️','Lai · foodpanda']
+  ['bet ko yung fried rice saka yung pakbet♥️','Lai · foodpanda'],
+  ["We're glad it was really a value for our money.", 'Rhea · foodpanda'],
+  ['mainit pa ng dumating.', 'Art · foodpanda'],
+  ['Food is Great. Will order again', 'Brenan · foodpanda']
 ];
 gsap.registerPlugin(ScrollTrigger);
 
@@ -35,7 +38,7 @@ function Header() {
   </div></header>
 }
 
-function Hero({enabled, reduced, toggle}) {
+function Hero({enabled}) {
   const section = useRef(null);
   const film = useRef(null);
   const [blocked,setBlocked] = useState(false);
@@ -77,8 +80,6 @@ function Hero({enabled, reduced, toggle}) {
     </div></div>
     <figure className="plate relative overflow-hidden">
       <div className="scene absolute"><video ref={film} muted loop playsInline preload="none" poster={poster} aria-hidden="true" /></div>
-      
-      {!reduced && <button id="motion" type="button" onClick={toggle}>{enabled ? 'Pause motion' : 'Play motion'}</button>}
       {blocked && enabled && <button className="retry" onClick={() => setRetry(n => n + 1)}>Retry video</button>}
     </figure>
   </section>
@@ -112,11 +113,36 @@ function Menu() {
   </div></section>
 }
 
-function Reviews() {
-  return <section className="wrap section"><Label>From the table</Label><h2>In their words.</h2>
-    <div className="quotes grid">{quotes.map(([words, by]) =>
-      <figure key={by}><blockquote>“{words}”</blockquote><figcaption>{by}</figcaption></figure>
-    )}</div>
+function Reviews({autoRotate}) {
+  const [index, setIndex] = useState(0);
+  const [direction, setDirection] = useState(1);
+
+  function move(step) {
+    setDirection(step);
+    setIndex(current => (current + step + quotes.length) % quotes.length);
+  }
+
+  useEffect(() => {
+    if (!autoRotate) return;
+    const timer = window.setTimeout(() => move(1), 7000);
+    return () => window.clearTimeout(timer);
+  }, [autoRotate, index]);
+
+  return <section className="wrap section" aria-labelledby="reviews-title" aria-roledescription="carousel">
+    <Label>From the table</Label><h2 id="reviews-title">In their words.</h2>
+    <div className="quotes review-carousel" style={{'--entry-offset': direction * 32 + 'px'}}>
+      {quotes.map(([words, by], position) =>
+        <figure key={by} aria-hidden={position !== index} inert={position !== index}>
+          <blockquote>“{words}”</blockquote>
+          <figcaption>{by.endsWith('foodpanda') ? <a href={order + '/reviews'}>{by}</a> : by}</figcaption>
+        </figure>
+      )}
+    </div>
+    <div className="review-controls">
+      <button type="button" aria-label="Previous testimonial" onClick={() => move(-1)}>←</button>
+      <span>{index + 1} / {quotes.length}</span>
+      <button type="button" aria-label="Next testimonial" onClick={() => move(1)}>→</button>
+    </div>
   </section>
 }
 
@@ -133,9 +159,8 @@ function Visit() {
 }
 
 export default function App() {
-  const [paused,setPaused] = useState(Boolean(navigator.connection?.saveData));
   const [reduced,setReduced] = useState(()=>matchMedia('(prefers-reduced-motion: reduce)').matches);
-  const enabled = !paused && !reduced;
+  const enabled = !reduced && !navigator.connection?.saveData;
   useEffect(()=>{
     const media = matchMedia('(prefers-reduced-motion: reduce)');
     const update = () => setReduced(media.matches);
@@ -166,9 +191,9 @@ export default function App() {
     <a className="skip" href="#main">Skip to content</a>
     <Header />
     <main id="main">
-      <Hero enabled={enabled} reduced={reduced} toggle={() => setPaused(p => !p)} />
+      <Hero enabled={enabled} />
       <div className="strip" aria-hidden="true" />
-      <About /><Menu /><Reviews />
+      <About /><Menu /><Reviews autoRotate={enabled} />
     </main>
     <Visit />
   </>
